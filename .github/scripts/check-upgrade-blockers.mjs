@@ -1,5 +1,6 @@
 // Checks whether upstream blockers tracked in issue #204 have cleared: packages blocking the
-// ESLint 10 / TypeScript 7 upgrades (peer ranges) and the picomatch advisory behind npm audit.
+// ESLint 10 / TypeScript 7 upgrades (peer ranges), the cypress-axe override, and the advisories
+// behind npm audit.
 //
 // Prints one tab-separated line per blocker: package, cleared|blocked, latest version, detail, hint.
 // Exits 0 always; the workflow decides what to do with the output.
@@ -19,6 +20,12 @@ const PEER_BLOCKERS = [
   { pkg: "eslint-plugin-import", peer: "eslint", needs: "10.0.0" },
   { pkg: "eslint-plugin-react", peer: "eslint", needs: "10.0.0" },
   { pkg: "typescript-eslint", peer: "typescript", needs: "7.0.0" },
+  {
+    pkg: "cypress-axe",
+    peer: "cypress",
+    needs: "16.0.0",
+    hint: "Upgrade cypress-axe, then remove its `overrides` entry from package.json.",
+  },
 ];
 const PEER_HINT =
   "Tick its box in the issue body, and once all three peer-range blockers are cleared retry #199, #198 and #183.";
@@ -37,12 +44,42 @@ const npmView = (pkg, field) =>
   execFileSync("npm", ["view", pkg, field, "--json"], { encoding: "utf8" }).trim();
 
 // Output: package, status, latest version, detail, hint (tab-separated).
-for (const { pkg, peer, needs } of PEER_BLOCKERS) {
+// html-minifier-terser advisories cover every release up to this one, and html-webpack-plugin
+// pulls it in, so a new minifier release only helps if the plugin's range can reach it.
+const MINIFIER_LAST_VULNERABLE = "8.0.0";
+// Newest 6.x when the advisories landed, so anything later on that line is likely a security backport.
+const MINIFIER_LAST_VULNERABLE_6X = "6.1.0";
+
+// range: what the latest html-webpack-plugin asks for (undefined if it dropped the dependency).
+// versions: every published html-minifier-terser version.
+const isMinifierCleared = (range, versions) => {
+  if (!range) return true;
+  const picked = semver.maxSatisfying(versions, range);
+  if (!picked) return false;
+  return (
+    semver.gt(picked, MINIFIER_LAST_VULNERABLE) ||
+    (semver.major(picked) === 6 && semver.gt(picked, MINIFIER_LAST_VULNERABLE_6X))
+  );
+};
+
+for (const { pkg, peer, needs, hint = PEER_HINT } of PEER_BLOCKERS) {
   const version = JSON.parse(npmView(pkg, "version"));
   const range = JSON.parse(npmView(pkg, `peerDependencies.${peer}`) || '""');
   const cleared = Boolean(range) && semver.satisfies(needs, range);
   const detail = `peer range: ${range}`;
-  console.log([pkg, cleared ? "cleared" : "blocked", version, detail, PEER_HINT].join("\t"));
+  console.log([pkg, cleared ? "cleared" : "blocked", version, detail, hint].join("\t"));
+}
+
+{
+  const pkg = "html-webpack-plugin";
+  const version = JSON.parse(npmView(pkg, "version"));
+  const dependencies = JSON.parse(npmView(pkg, "dependencies"));
+  const range = dependencies["html-minifier-terser"];
+  const versions = JSON.parse(npmView("html-minifier-terser", "versions"));
+  const cleared = isMinifierCleared(range, versions);
+  const detail = `html-minifier-terser range: ${range ?? "none"}`;
+  const hint = "Upgrade html-webpack-plugin, then run `npm audit`. The pretty-error findings are separate and may remain.";
+  console.log([pkg, cleared ? "cleared" : "blocked", version, detail, hint].join("\t"));
 }
 
 for (const { pkg, lastVulnerable, hint } of ADVISORY_BLOCKERS) {

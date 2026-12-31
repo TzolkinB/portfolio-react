@@ -16,10 +16,14 @@ const require = createRequire(`${process.env.SEMVER_DIR ?? process.cwd()}/`);
 const semver = require("semver");
 
 // Peer-range blockers are "cleared" when the latest release's peer range accepts `needs`.
+const ESLINT_HINT =
+  "Tick its box in the issue body. Once both eslint-plugin-import and eslint-plugin-react are cleared, upgrade eslint, @eslint/js and eslint-plugin-cypress to 10-compatible versions together.";
+const TYPESCRIPT_HINT = "Tick its box in the issue body, then retry the TypeScript 7 upgrade.";
+
 const PEER_BLOCKERS = [
-  { pkg: "eslint-plugin-import", peer: "eslint", needs: "10.0.0" },
-  { pkg: "eslint-plugin-react", peer: "eslint", needs: "10.0.0" },
-  { pkg: "typescript-eslint", peer: "typescript", needs: "7.0.0" },
+  { pkg: "eslint-plugin-import", peer: "eslint", needs: "10.0.0", hint: ESLINT_HINT },
+  { pkg: "eslint-plugin-react", peer: "eslint", needs: "10.0.0", hint: ESLINT_HINT },
+  { pkg: "typescript-eslint", peer: "typescript", needs: "7.0.0", hint: TYPESCRIPT_HINT },
   {
     pkg: "cypress-axe",
     peer: "cypress",
@@ -27,8 +31,6 @@ const PEER_BLOCKERS = [
     hint: "Upgrade cypress-axe, then remove its `overrides` entry from package.json.",
   },
 ];
-const PEER_HINT =
-  "Tick its box in the issue body, and once all three peer-range blockers are cleared retry #199, #198 and #183.";
 
 // Advisory blockers are "cleared" when the latest release is newer than the last vulnerable one.
 // picomatch ReDoS GHSA-fc5q-39xc-vjpf affects <=4.0.7 and is the root of the remaining npm audit findings.
@@ -62,7 +64,7 @@ const isMinifierCleared = (range, versions) => {
   );
 };
 
-for (const { pkg, peer, needs, hint = PEER_HINT } of PEER_BLOCKERS) {
+for (const { pkg, peer, needs, hint } of PEER_BLOCKERS) {
   const version = JSON.parse(npmView(pkg, "version"));
   const range = JSON.parse(npmView(pkg, `peerDependencies.${peer}`) || '""');
   const cleared = Boolean(range) && semver.satisfies(needs, range);

@@ -1,4 +1,6 @@
-![CI/CD workflow](https://github.com/TzolkinB/portfolio-react/actions/workflows/cicd.yml/badge.svg)
+[![CI/CD workflow](https://github.com/TzolkinB/portfolio-react/actions/workflows/cicd.yml/badge.svg)](https://github.com/TzolkinB/portfolio-react/actions/workflows/cicd.yml?query=branch%3Amaster)
+
+[Weekly production test results](https://github.com/TzolkinB/portfolio-react/actions/workflows/cicd.yml?query=event%3Aschedule)
 
 # Personal Portfolio Website
 
